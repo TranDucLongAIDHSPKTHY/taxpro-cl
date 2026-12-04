@@ -4,7 +4,8 @@ File Fig2.pdf (Near-Cold / Long-Tail Recall@20 bars, three-seed mean +- 1 sample
 the values of Online Resource 1, Table S1) reads results/main_results_table.json.
 
 Figure S2 of Online Resource 1 (file Fig4.pdf: Pareto view of Overall vs.
-Long-Tail Recall@20) reads results/beyond_accuracy.json, i.e. one representative checkpoint per
+Long-Tail Recall@20, values multiplied by 10^3, drawn at its printed size)
+reads results/beyond_accuracy.json, i.e. one representative checkpoint per
 method and dataset, the same basis as the coverage / share diagnostics next to
 it (Online Resource 1, Section S10).
 
@@ -87,30 +88,53 @@ def figure_bars(out_path):
     plt.close(fig)
 
 
+PARETO_WIDTH = 0.88 * 5.0                   # Online Resource 1 sets Figure S2 at 0.88 of its 5 in text width
+PARETO_HEIGHT = PARETO_WIDTH * 6.42 / 6.92
+PARETO_STYLE = {"pdf.fonttype": 42, "ps.fonttype": 42, "font.family": "DejaVu Sans", "font.size": 7.4,
+                "axes.linewidth": 0.6, "xtick.major.width": 0.6, "ytick.major.width": 0.6}
+
+
 def figure_pareto(out_path):
+    # Drawn at its printed size, so the font sizes below are the printed sizes (7.2-7.8 pt, as Figure 1 of the
+    # paper); TrueType fonts are embedded. Recall@20 values are multiplied by 10^3, and every panel keeps its own
+    # axis scale.
     rows = json.loads(BEYOND.read_text(encoding="utf-8"))
     index = {(r["dataset"], r["model"]): r for r in rows}
-    fig, axes = plt.subplots(2, 2, figsize=(6.92, 6.42))
-    for ax, dataset, title in zip(axes.ravel(), DATASETS, TITLES):
-        for method, marker, shade in zip(METHODS, MARKERS, SHADES):
-            row = index[(dataset, BEYOND_NAME.get(method, method))]
-            star = marker == "*"
-            ax.scatter(row["overall_recall20"] * SCALE, row["long_tail_recall20"] * SCALE,
-                       marker=marker, s=120 if star else 55, c="black" if star else "#505050",
-                       edgecolors="black", linewidths=0.6, zorder=3)
-        ax.set_title(title, fontsize=10, fontweight="bold", loc="left")
-        ax.set_xlabel("Overall Recall@20 (×10$^{-3}$)", fontsize=9)
-        ax.set_ylabel("Long-Tail Recall@20 (×10$^{-3}$)", fontsize=9)
-        ax.tick_params(labelsize=8)
-        _style(ax)
-        ax.grid(axis="x", linestyle=":", linewidth=0.6, alpha=0.7)
-    handles = [Line2D([], [], marker=m, linestyle="", markersize=8 if m == "*" else 6,
-                      markerfacecolor="black" if m == "*" else "#505050", markeredgecolor="black", label=n)
-               for m, n in zip(MARKERS, METHODS)]
-    fig.legend(handles=handles, loc="lower center", ncol=len(METHODS), frameon=False, fontsize=9)
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
-    fig.savefig(out_path)
-    plt.close(fig)
+    with plt.rc_context(PARETO_STYLE):
+        fig, axes = plt.subplots(2, 2, figsize=(PARETO_WIDTH, PARETO_HEIGHT))
+        for ax, dataset, title in zip(axes.ravel(), DATASETS, TITLES):
+            for method, marker in zip(METHODS, MARKERS):
+                row = index[(dataset, BEYOND_NAME.get(method, method))]
+                star = marker == "*"
+                ax.scatter(row["overall_recall20"] * SCALE, row["long_tail_recall20"] * SCALE,
+                           marker=marker, s=58 if star else 24, c="black" if star else "#505050",
+                           edgecolors="black", linewidths=0.5, zorder=3)
+            ax.set_title(title, fontsize=7.8, fontweight="bold", loc="left", pad=3)
+            ax.set_xlabel("Overall Recall@20 (×10$^{3}$)", fontsize=7.4, labelpad=2)
+            ax.set_ylabel("Long-Tail Recall@20 (×10$^{3}$)", fontsize=7.4, labelpad=2)
+            ax.tick_params(labelsize=7.2, length=2.5, pad=1.5)
+            for side in ("top", "right"):
+                ax.spines[side].set_visible(False)
+            ax.grid(linestyle=":", linewidth=0.5, alpha=0.7)
+            ax.set_axisbelow(True)
+            ax.margins(0.12)
+        handles = [Line2D([], [], marker=m, linestyle="", markersize=6.0 if m == "*" else 4.2,
+                          markerfacecolor="black" if m == "*" else "#505050", markeredgecolor="black",
+                          markeredgewidth=0.5, label=n) for m, n in zip(MARKERS, METHODS)]
+        fig.legend(handles=handles, loc="lower center", ncol=len(METHODS), frameon=False, fontsize=7.2,
+                   handlelength=1.0, handletextpad=0.25, columnspacing=0.75, borderaxespad=0.2)
+        fig.tight_layout(rect=(0, 0.055, 1, 1), h_pad=0.9, w_pad=0.9)
+        # Every title, label, and the legend lie inside the figure (savefig does not crop to them), and the legend
+        # overlaps no panel.
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        for artist in [*axes.ravel(), *fig.legends]:
+            box = artist.get_tightbbox(renderer)
+            assert box.x0 >= 0 and box.y0 >= 0 and box.x1 <= fig.bbox.width and box.y1 <= fig.bbox.height, artist
+        legend_box = fig.legends[0].get_window_extent(renderer)
+        assert not any(legend_box.overlaps(ax.get_tightbbox(renderer)) for ax in axes.ravel())
+        fig.savefig(out_path, metadata={"CreationDate": None})
+        plt.close(fig)
 
 
 def main():

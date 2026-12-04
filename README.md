@@ -741,7 +741,7 @@ published.
   author = {Tran, Thi Phuong and Tran, Duc Long and Pham, Minh Chuan and
             Nguyen, Van Hau},
   year   = {2026},
-  note   = {Manuscript; code and results: tag v1.10}
+  note   = {Manuscript; code and results: tag v1.11}
 }
 ```
 
